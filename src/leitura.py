@@ -1,4 +1,4 @@
-#começando o arquivi de leitura
+# começando o arquivi de leitura
 from pathlib import Path
 
 
