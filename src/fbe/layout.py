@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from fbe import ansi
 from fbe.texto import largura_terminal, largura_visual, pad
 
@@ -18,7 +20,12 @@ def separador(titulo: str = "", cor: str = ansi.CINZA, char: str = "─", largur
     return f"{cor}{char * 2}{ansi.RESET}{bloco_titulo}{cor}{char * sobra}{ansi.RESET}"
 
 
-def caixa(conteudo: str | list[str], titulo: str = "", estilo: str = "arredondada", cor_borda: str = ansi.CIANO) -> str:
+def caixa(
+    conteudo: str | Sequence[str],
+    titulo: str = "",
+    estilo: str = "arredondada",
+    cor_borda: str = ansi.CIANO,
+) -> str:
     linhas = conteudo.splitlines() if isinstance(conteudo, str) else conteudo
     cse, csd, cie, cid, h, v = BORDAS.get(estilo, BORDAS["arredondada"])
 

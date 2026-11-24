@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from . import ansi
 from .texto import largura_visual, pad
 
@@ -13,13 +15,13 @@ def kv(chave: str, valor: str, largura: int = 40, cor_chave: str = ansi.CIANO, c
     return f"{c_fmt} {pontos} {valor}"
 
 
-def tabela(cabecalhos: list[str], linhas: list[list[str]], cor_borda: str = ansi.CINZA) -> str:
+def tabela(cabecalhos: Sequence[str], linhas: Sequence[Sequence[str]], cor_borda: str = ansi.CINZA) -> str:
     todas = [cabecalhos, *linhas]
     num_cols = len(cabecalhos)
 
     larguras = [max(largura_visual(str(linha[i])) for linha in todas if i < len(linha)) for i in range(num_cols)]
 
-    def formatar_linha(itens: list[str], negrito: bool = False) -> str:
+    def formatar_linha(itens: Sequence[str], negrito: bool = False) -> str:
         celulas = []
         for i in range(num_cols):
             val = str(itens[i]) if i < len(itens) else ""
