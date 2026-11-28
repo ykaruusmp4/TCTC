@@ -1,9 +1,6 @@
-"""
-FBE — Framework Banal de Estilos.
-
-Pacote interno para estilização ANSI, layouts de caixa, tabelas,
-hexdump e componentes interativos no terminal (sem dependências externas).
-"""
+# O arquivo __init__.py transforma a pasta 'fbe' em um pacote importável no Python.
+# Ele serve como uma "vitrine": puxa as funções dos outros arquivos aqui de dentro
+# para você poder escrever só "from fbe import caixa, badge" em vez de importar arquivo por arquivo.
 
 from . import ansi, dados, interacao, layout, texto
 from .ansi import (
@@ -43,6 +40,7 @@ from .interacao import Spinner, barra_progresso, confirmar, perguntar, senha
 from .layout import caixa, separador
 from .texto import largura_terminal, largura_visual, pad, strip_ansi, truncar
 
+# __all__ é a lista oficial de tudo que fica visível quando alguém importa o pacote fbe
 __all__ = [
     "ansi",
     "dados",

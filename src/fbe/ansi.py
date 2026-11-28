@@ -1,16 +1,17 @@
-"""Constantes e funções de escape ANSI para cores e controle do cursor no terminal."""
+# Códigos ANSI são comandos invisíveis que o terminal entende para pintar letras,
+# mudar o fundo, deixar em negrito ou mover/apagar coisas na tela.
 
-ESC = "\033["
-RESET = f"{ESC}0m"  # Volta o texto para a cor e estilo padrão do terminal
+ESC = "\033["  # Caractere especial que avisa o terminal: "vem um comando visual aí"
+RESET = f"{ESC}0m"  # Desliga todas as cores e volta o texto ao normal (se esquecer, pinta tudo depois)
 
 # Estilos de fonte
 NEGRITO = f"{ESC}1m"
 FRACO = f"{ESC}2m"
 ITALICO = f"{ESC}3m"
 SUBLINHADO = f"{ESC}4m"
-INVERTIDO = f"{ESC}7m"  # Inverte cor de fundo com cor do texto
+INVERTIDO = f"{ESC}7m"  # Troca a cor da letra com a cor do fundo
 
-# Cores padrão (4-bit)
+# Cores básicas de texto
 PRETO = f"{ESC}30m"
 VERMELHO = f"{ESC}31m"
 VERDE = f"{ESC}32m"
@@ -20,7 +21,7 @@ MAGENTA = f"{ESC}35m"
 CIANO = f"{ESC}36m"
 BRANCO = f"{ESC}37m"
 
-# Cores brilhantes / claras
+# Cores claras / brilhantes
 CINZA = f"{ESC}90m"
 VERMELHO_CLARO = f"{ESC}91m"
 VERDE_CLARO = f"{ESC}92m"
@@ -30,24 +31,25 @@ MAGENTA_CLARO = f"{ESC}95m"
 CIANO_CLARO = f"{ESC}96m"
 BRANCO_CLARO = f"{ESC}97m"
 
-# Comandos de controle do terminal
-LIMPAR_TELA = f"{ESC}2J{ESC}H"  # Limpa a tela inteira e joga o cursor pro topo
-LIMPAR_LINHA = f"{ESC}2K\r"  # Apaga a linha atual e volta o cursor pro início
-ESCONDER_CURSOR = f"{ESC}?25l"
-MOSTRAR_CURSOR = f"{ESC}?25h"
+# Comandos para controlar a tela e o cursor
+LIMPAR_TELA = f"{ESC}2J{ESC}H"  # Apaga tudo na tela e joga o cursor pro topo esquerdo
+LIMPAR_LINHA = f"{ESC}2K\r"  # Apaga só a linha atual e volta o cursor pro começo dela
+ESCONDER_CURSOR = f"{ESC}?25l"  # Esconde aquele tracinho piscando (bom para animações)
+MOSTRAR_CURSOR = f"{ESC}?25h"  # Faz o tracinho piscando voltar a aparecer
 
 
 def rgb(r: int, g: int, b: int) -> str:
-    """Retorna o código ANSI para cor de texto TrueColor (valores de 0 a 255)."""
+    # Cria qualquer cor de texto misturando Vermelho, Verde e Azul (de 0 a 255)
     return f"{ESC}38;2;{r};{g};{b}m"
 
 
 def bg_rgb(r: int, g: int, b: int) -> str:
-    """Retorna o código ANSI para cor de fundo TrueColor (valores de 0 a 255)."""
+    # Igual ao rgb(), mas pinta a cor de FUNDO atrás da letra
     return f"{ESC}48;2;{r};{g};{b}m"
 
 
 def estilizar(texto: str, *estilos: str) -> str:
-    """Aplica um ou mais estilos/cores no texto e fecha automaticamente com RESET."""
+    # Atalho prático: junta quantos estilos você passar (ex: VERDE, NEGRITO),
+    # coloca o texto no meio e já fecha com RESET no final automaticamente.
     prefixo = "".join(estilos)
     return f"{prefixo}{texto}{RESET}"

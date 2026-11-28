@@ -1,4 +1,4 @@
-"""Componentes para exibir dados estruturados: badges, chave-valor, tabelas e hexdump."""
+# Ferramentas para mostrar informações organizadas: etiquetas (badges), tabelas e hexdump.
 
 from collections.abc import Sequence
 
@@ -7,12 +7,12 @@ from .texto import largura_visual, pad
 
 
 def badge(texto: str, cor_texto: str = ansi.BRANCO_CLARO, cor_fundo: str = ansi.AZUL) -> str:
-    """Cria uma etiqueta destacada em negrito com cor de fundo (ex: ' OK ', ' TEP ')."""
+    # Cria uma etiquetinha colorida com fundo sólido e letra em negrito (tipo " OK " ou " TEP ")
     return f"{cor_fundo}{cor_texto}{ansi.NEGRITO} {texto} {ansi.RESET}"
 
 
 def kv(chave: str, valor: str, largura: int = 40, cor_chave: str = ansi.CIANO, cor_pontos: str = ansi.CINZA) -> str:
-    """Formata um par 'Chave ........ Valor' alinhado dentro de 'largura' caracteres."""
+    # Formata uma linha estilo índice de livro: "Tamanho ............ 15 KB"
     c_fmt = f"{cor_chave}{chave}{ansi.RESET}"
     espaco_pontos = max(2, largura - largura_visual(c_fmt) - largura_visual(valor) - 2)
     pontos = f"{cor_pontos}{'.' * espaco_pontos}{ansi.RESET}"
@@ -20,14 +20,11 @@ def kv(chave: str, valor: str, largura: int = 40, cor_chave: str = ansi.CIANO, c
 
 
 def tabela(cabecalhos: Sequence[str], linhas: Sequence[Sequence[str]], cor_borda: str = ansi.CINZA) -> str:
-    """
-    Monta uma tabela com bordas simples e colunas auto-ajustadas.
-    Suporta células com cores ANSI sem desalinhar as colunas.
-    """
+    # Desenha uma tabela completa. Mede automaticamente a maior palavra de cada coluna
+    # para deixar tudo alinhado mesmo quando as células têm cores ANSI.
     todas = [cabecalhos, *linhas]
     num_cols = len(cabecalhos)
 
-    # Descobre a maior largura visual de cada coluna
     larguras = [max(largura_visual(str(linha[i])) for linha in todas if i < len(linha)) for i in range(num_cols)]
 
     def formatar_linha(itens: Sequence[str], negrito: bool = False) -> str:
@@ -53,26 +50,25 @@ def tabela(cabecalhos: Sequence[str], linhas: Sequence[Sequence[str]], cor_borda
 
 
 def hexdump(dados: bytes, limite: int = 64, por_linha: int = 8) -> str:
-    """
-    Exibe uma prévia hexadecimal + ASCII de um objeto 'bytes' (até 'limite' bytes).
-    Útil para inspecionar cabeçalhos e conteúdo binário de arquivos.
-    """
+    # Mostra os bytes puros de um arquivo em formato hexadecimal (ex: 4f 69)
+    # ao lado da tradução em letras ASCII, igual programas de engenharia reversa.
     trecho = dados[:limite]
     linhas_saida = []
 
     for offset in range(0, len(trecho), por_linha):
         bloco = trecho[offset : offset + por_linha]
-        col_offset = f"{ansi.CINZA}{offset:04x}{ansi.RESET}"
+        col_offset = f"{ansi.CINZA}{offset:04x}{ansi.RESET}"  # Posição do byte no arquivo
 
         hex_partes = []
         ascii_partes = []
         for b in bloco:
+            # Byte zero (00) fica cinza; qualquer outro byte fica azul claro
             if b == 0:
                 hex_partes.append(f"{ansi.CINZA}00{ansi.RESET}")
             else:
                 hex_partes.append(f"{ansi.CIANO_CLARO}{b:02x}{ansi.RESET}")
 
-            # Mostra o caractere se for imprimível na tabela ASCII, senão mostra '.'
+            # Se o byte for uma letra/símbolo legível (entre 32 e 126), mostra ela; senão, põe um ponto '.'
             ch = chr(b) if 32 <= b <= 126 else "."
             cor_ch = ansi.BRANCO if ch != "." else ansi.CINZA
             ascii_partes.append(f"{cor_ch}{ch}{ansi.RESET}")
@@ -83,6 +79,7 @@ def hexdump(dados: bytes, limite: int = 64, por_linha: int = 8) -> str:
 
         linhas_saida.append(f"{col_offset}  {hex_str}  {ansi.CINZA}│{ansi.RESET} {ascii_str}")
 
+    # Se o arquivo for maior que o limite mostrado, avisa quantos bytes ficaram de fora
     if len(dados) > limite:
         linhas_saida.append(f"{ansi.CINZA}... (+{len(dados) - limite} bytes){ansi.RESET}")
 
