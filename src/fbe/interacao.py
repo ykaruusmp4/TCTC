@@ -1,5 +1,5 @@
 # Componentes interativos para conversar com o usuário no terminal:
-# bolinha girando (Spinner), barra de progresso, perguntas e campo de senha invisível.
+# bolinha girando (Spinner), barra de progresso, perguntas e campo de senha mascarado.
 
 import getpass
 import sys
@@ -77,6 +77,83 @@ def confirmar(texto: str, padrao: bool = False) -> bool:
     return resp in ("s", "sim", "y", "yes")
 
 
-def senha(texto: str = "Senha") -> str:
-    # Pede uma senha sem mostrar o que está sendo digitado (nem asteriscos aparecem, igual no Linux)
-    return getpass.getpass(f"{ansi.MAGENTA}*{ansi.RESET} {texto}: ")
+def senha(texto: str = "Senha", mascara: str = "@") -> str:
+    # Lê a senha tecla por tecla e desenha o símbolo de máscara na tela para cada letra digitada.
+    # Funciona tanto no Linux/Arch quanto no Termux (Android) sem precisar instalar nada externo.
+    sys.stdout.write(f"{ansi.MAGENTA}*{ansi.RESET} {texto}: ")
+    sys.stdout.flush()
+
+    # Se não estiver rodando em um terminal interativo real, cai pro método padrão do Python
+    if not sys.stdin.isatty():
+        return getpass.getpass("")
+
+    chars = []
+
+    try:
+        # Caminho Linux / Android (Termux) / macOS
+        import termios
+        import tty
+
+        fd = sys.stdin.fileno()
+        config_antiga = termios.tcgetattr(fd)
+        try:
+            # Coloca o terminal em modo "cru" (raw) para capturar cada tecla na hora sem esperar Enter
+            tty.setraw(fd)
+            while True:
+                ch = sys.stdin.read(1)
+
+                # Enter (\r ou \n) encerra a digitação
+                if ch in ("\r", "\n"):
+                    sys.stdout.write("\r\n")
+                    sys.stdout.flush()
+                    break
+
+                # Ctrl+C (\x03) cancela o comando igual no terminal normal
+                if ch == "\x03":
+                    sys.stdout.write("\r\n")
+                    sys.stdout.flush()
+                    raise KeyboardInterrupt
+
+                # Backspace (\x7f no Linux/Termux ou \x08) apaga a última letra e limpa um símbolo na tela
+                if ch in ("\x7f", "\x08"):
+                    if chars:
+                        chars.pop()
+                        sys.stdout.write("\b \b")
+                        sys.stdout.flush()
+                    continue
+
+                # Ignora teclas especiais/setas (que começam com ESC \x1b)
+                if ch == "\x1b":
+                    continue
+
+                # Guarda a letra real na lista e imprime o caractere de máscara colorido
+                chars.append(ch)
+                sys.stdout.write(f"{ansi.MAGENTA_CLARO}{mascara}{ansi.RESET}")
+                sys.stdout.flush()
+        finally:
+            # Garante que o terminal sempre volte ao normal mesmo se der algum erro
+            termios.tcsetattr(fd, termios.TCSADRAIN, config_antiga)
+
+    except ImportError:
+        # Caminho alternativo caso alguém rode no Windows
+        import msvcrt
+
+        while True:
+            ch = msvcrt.getwch()
+            if ch in ("\r", "\n"):
+                sys.stdout.write("\n")
+                sys.stdout.flush()
+                break
+            if ch == "\x03":
+                raise KeyboardInterrupt
+            if ch == "\x08":
+                if chars:
+                    chars.pop()
+                    sys.stdout.write("\b \b")
+                    sys.stdout.flush()
+                continue
+            chars.append(ch)
+            sys.stdout.write(f"{ansi.MAGENTA_CLARO}{mascara}{ansi.RESET}")
+            sys.stdout.flush()
+
+    return "".join(chars)

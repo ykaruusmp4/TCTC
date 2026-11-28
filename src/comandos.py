@@ -8,9 +8,9 @@ from pathlib import Path
 from encriptacao import MAGIC, desencriptar_bytes, encriptar_bytes
 
 # Puxa os componentes visuais do nosso FBE (cores, etiquetas, caixas, hexdump, perguntas, spinner e tabelas)
-from fbe import Spinner, ansi, badge, caixa, hexdump, perguntar, senha, tabela
+from fbe import Spinner, ansi, badge, caixa, confirmar, hexdump, perguntar, senha, tabela
 
-# Puxa a função ler_arquivo que você (oEdicode) criou lá no leitura.py!
+# Puxa a função ler_arquivo que o oEdicode criou lá no leitura.py!
 from leitura import ler_arquivo
 
 # Puxa o dicionário com as versões de cada módulo lá do versoes.py
@@ -82,7 +82,7 @@ def cmd_ler(args):
     if not caminho:
         return
 
-    # Chama a sua função do leitura.py e guarda o dicionário que ela devolve
+    # Chama a função do leitura.py e guarda o dicionário que ela devolve
     res = ler_arquivo(caminho)
 
     # Se o leitura.py devolveu a chave "erro" (ex: arquivo não existe), mostra o aviso e para aqui
@@ -120,7 +120,7 @@ def cmd_enc(args):
     if not caminho_str:
         return
 
-    # Lê o arquivo usando o módulo leitura.py do Pedro
+    # Lê o arquivo usando o módulo leitura.py
     res = ler_arquivo(caminho_str)
     if "erro" in res:
         err = badge("ERRO", cor_texto=ansi.BRANCO_CLARO, cor_fundo=ansi.VERMELHO)
@@ -149,16 +149,19 @@ def cmd_enc(args):
             print(f"{err} {resultado['erro']}")
             return
 
-        # Tira o ".tctc" do nome para voltar ao nome original (ex: "bananas.txt.tctc" -> "bananas.txt")
+        # Tira o ".tctc" do nome para voltar ao nome original (ex: "banana.txt.tctc" -> "banana.txt")
         destino = (
             arquivo_origem.with_suffix("")
             if arquivo_origem.suffix.lower() == ".tctc"
             else arquivo_origem.with_name(arquivo_origem.name + ".dec")
         )
 
-        # Se já existir um arquivo com esse nome na pasta, adiciona "_restaurado" para não sobrescrever sem querer
+        # Se já existir um arquivo com o mesmo nome na pasta, pergunta se deseja sobrescrever
         if destino.exists():
-            destino = destino.with_stem(f"{destino.stem}_restaurado")
+            if not confirmar(f"O arquivo '{destino.name}' já existe. Deseja sobrescrever?", padrao=False):
+                aviso = badge("AVISO", cor_texto=ansi.PRETO, cor_fundo=ansi.AMARELO_CLARO)
+                print(f"{aviso} Operação cancelada para manter o arquivo existente.")
+                return
 
         destino.write_bytes(resultado["dados"])
 
@@ -190,26 +193,34 @@ def cmd_enc(args):
             return
 
         # Pergunta se o usuário quer disfarçar/renomear o arquivo antes de salvar o .tctc.
-        # Se apertar Enter em branco, mantém o nome original (ex: textosecretofoda.txt -> textosecretofoda.txt.tctc).
+        # Se apertar Enter em branco, mantém o nome original (ex: textosecreto.txt -> textosecreto.txt.tctc).
         novo_nome = perguntar(
             "Renomear arquivo? (em branco mantém o original)",
             padrao=arquivo_origem.stem,
         )
 
-        # Garante que a extensão original (ex: .txt) seja mantida mesmo se o usuário digitar só "bananas"
+        # Garante que a extensão original (ex: .txt) seja mantida mesmo se o usuário digitar só "banana"
         extensao_original = arquivo_origem.suffix
         if extensao_original and novo_nome.lower().endswith(extensao_original.lower()):
             nome_base = novo_nome
         else:
             nome_base = f"{novo_nome}{extensao_original}"
 
+        destino = arquivo_origem.with_name(f"{nome_base}.tctc")
+
+        # Se já existir um .tctc com esse mesmo nome na pasta, pergunta antes de sobrescrever
+        if destino.exists():
+            if not confirmar(f"O arquivo '{destino.name}' já existe. Deseja sobrescrever?", padrao=False):
+                aviso = badge("AVISO", cor_texto=ansi.PRETO, cor_fundo=ansi.AMARELO_CLARO)
+                print(f"{aviso} Operação cancelada para manter o arquivo existente.")
+                return
+
         sp = Spinner("Derivando chave e encriptando bytes...")
         sp.iniciar()
         pacote_tctc = encriptar_bytes(dados, chave)
         sp.parar()
 
-        # Cria o novo arquivo adicionando '.tctc' no final, mantendo o arquivo antigo intacto
-        destino = arquivo_origem.with_name(f"{nome_base}.tctc")
+        # Grava o arquivo protegido, mantendo o arquivo original intacto
         destino.write_bytes(pacote_tctc)
 
         ok = badge("ENCRIPTADO", cor_texto=ansi.PRETO, cor_fundo=ansi.CIANO_CLARO)
