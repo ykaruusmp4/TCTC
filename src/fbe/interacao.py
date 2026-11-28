@@ -78,12 +78,10 @@ def confirmar(texto: str, padrao: bool = False) -> bool:
 
 
 def senha(texto: str = "Senha", mascara: str = "@") -> str:
-    # Lê a senha tecla por tecla e desenha o símbolo de máscara na tela para cada letra digitada.
-    # Funciona tanto no Linux/Arch quanto no Termux (Android) sem precisar instalar nada externo.
+    # Lê a senha tecla por tecla e desenha o caractere de máscara para cada letra digitada.
     sys.stdout.write(f"{ansi.MAGENTA}*{ansi.RESET} {texto}: ")
     sys.stdout.flush()
 
-    # Se não estiver rodando em um terminal interativo real, cai pro método padrão do Python
     if not sys.stdin.isatty():
         return getpass.getpass("")
 
@@ -97,24 +95,24 @@ def senha(texto: str = "Senha", mascara: str = "@") -> str:
         fd = sys.stdin.fileno()
         config_antiga = termios.tcgetattr(fd)
         try:
-            # Coloca o terminal em modo "cru" (raw) para capturar cada tecla na hora sem esperar Enter
+            # Coloca o terminal em modo cru (raw) para capturar cada tecla na hora
             tty.setraw(fd)
             while True:
                 ch = sys.stdin.read(1)
 
-                # Enter (\r ou \n) encerra a digitação
+                # Enter encerra a digitação
                 if ch in ("\r", "\n"):
                     sys.stdout.write("\r\n")
                     sys.stdout.flush()
                     break
 
-                # Ctrl+C (\x03) cancela o comando igual no terminal normal
+                # Ctrl+C cancela o comando
                 if ch == "\x03":
                     sys.stdout.write("\r\n")
                     sys.stdout.flush()
                     raise KeyboardInterrupt
 
-                # Backspace (\x7f no Linux/Termux ou \x08) apaga a última letra e limpa um símbolo na tela
+                # Backspace apaga o último caractere e limpa o símbolo na tela
                 if ch in ("\x7f", "\x08"):
                     if chars:
                         chars.pop()
@@ -122,16 +120,14 @@ def senha(texto: str = "Senha", mascara: str = "@") -> str:
                         sys.stdout.flush()
                     continue
 
-                # Ignora teclas especiais/setas (que começam com ESC \x1b)
+                # Ignora teclas especiais/setas (sequências que começam com ESC \x1b)
                 if ch == "\x1b":
                     continue
 
-                # Guarda a letra real na lista e imprime o caractere de máscara colorido
                 chars.append(ch)
                 sys.stdout.write(f"{ansi.MAGENTA_CLARO}{mascara}{ansi.RESET}")
                 sys.stdout.flush()
         finally:
-            # Garante que o terminal sempre volte ao normal mesmo se der algum erro
             termios.tcsetattr(fd, termios.TCSADRAIN, config_antiga)
 
     except ImportError:

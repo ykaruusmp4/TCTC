@@ -1,50 +1,81 @@
 # $ YkaruusMP4 - Interface $ #
 
-# shlex é uma ferramenta do próprio Python que quebra o que o usuário digita em pedaços,
-# mas respeitando aspas (ex: 'ler "meu arquivo.txt"' vira ['ler', 'meu arquivo.txt'] sem quebrar no espaço)
+import re
 import shlex
+import sys
 
-# Importa o dicionário COMANDOS lá do comandos.py (onde fica a lista do que cada palavra faz)
+# readline é nativo no Linux/Termux e ativa automaticamente as setinhas (← → ↑ ↓)
+# e a navegação pelo histórico de comandos dentro do input()
+try:
+    import readline
+except ImportError:
+    readline = None
+
 from comandos import COMANDOS
-
-# Importa as ferramentas visuais do nosso framework de estilos (cores, etiquetas e caixas)
 from fbe import ansi, badge, caixa
 
 
-def repl():
-    # REPL = Read-Eval-Print Loop (Ler, Executar, Mostrar e Repetir).
-    # É o coração do terminal interativo que fica esperando você digitar comandos.
+def _configurar_terminal():
+    # Desativa a flag ECHOCTL no Linux/Termux:
+    # impede que apertar teclas como Ctrl+O sujem o terminal desenhando "^O" na tela.
+    if not sys.stdin.isatty():
+        return
+    try:
+        import termios
 
-    # Monta as duas linhas de texto que aparecem dentro da caixa de boas-vindas no topo
+        fd = sys.stdin.fileno()
+        attrs = termios.tcgetattr(fd)
+        attrs[3] &= ~termios.ECHOCTL
+        termios.tcsetattr(fd, termios.TCSADRAIN, attrs)
+    except Exception:
+        pass
+
+
+def _sanitizar_historico(linha: str) -> str:
+    # Se o comando digitado tiver "--senha valor" ou "-s valor", corta o valor da senha
+    # deixando só "--senha " para ela nunca aparecer quando você voltar no histórico com ↑!
+    return re.sub(r"(--senha|-s)(\s+)(?:\"[^\"]*\"|'[^']*'|\S+)", r"\1\2", linha)
+
+
+def repl():
+    _configurar_terminal()
+
+    # Desliga o histórico automático do readline para nós mesmos salvarmos a versão limpa (sem senha)
+    if readline is not None:
+        readline.set_auto_history(False)
+
     banner = [
         f"{ansi.NEGRITO}TCTC{ansi.RESET} — ferramenta de compressão e encriptação.",
-        f"{ansi.CINZA}Linha de comando interativa. Digite '{ansi.CIANO}ajuda{ansi.CINZA}' para começar.{ansi.RESET}",
+        f"{ansi.CINZA}Digite '{ansi.CIANO}ajuda{ansi.CINZA}' para começar ou '{ansi.CIANO}limpar{ansi.CINZA}' para limpar a tela.{ansi.RESET}",
     ]
-    # Desenha a caixa arredondada na tela com o título 'TCTC'
     print(caixa(banner, titulo="TCTC", cor_borda=ansi.CIANO))
 
-    # Define o visual da setinha onde você digita (ex: "tctc ❯ ")
     prompt = f"\n{ansi.CIANO_CLARO}{ansi.NEGRITO}tctc{ansi.RESET} {ansi.CINZA}❯{ansi.RESET} "
 
-    # Loop infinito: mantém o programa aberto rodando até o usuário mandar sair
     while True:
         try:
-            # Fica parado esperando o usuário digitar algo e apertar Enter.
-            # O .strip() apaga espaços inúteis antes e depois do que foi digitado.
             entrada = input(prompt).strip()
-
-            # Se o usuário só apertou Enter sem escrever nada, volta pro começo do loop
             if not entrada:
                 continue
 
-            # Separa a primeira palavra (nome do comando) do resto (os argumentos/caminhos).
-            # Ex: se digitar "ler foto.png", nome = "ler" e args = ["foto.png"]
+            # Guarda o comando no histórico das setinhas, mas censurando qualquer --senha digitada
+            if readline is not None:
+                linha_limpa = _sanitizar_historico(entrada)
+                total = readline.get_current_history_length()
+                ultimo = readline.get_history_item(total) if total > 0 else None
+                if linha_limpa != ultimo:
+                    readline.add_history(linha_limpa)
+
             nome, *args = shlex.split(entrada)
 
-            # Procura no dicionário COMANDOS se existe alguma função ligada a esse nome
+            # Comando embutido para limpar o output do terminal
+            if nome in ("limpar", "clear"):
+                sys.stdout.write(ansi.LIMPAR_TELA)
+                sys.stdout.flush()
+                continue
+
             comando = COMANDOS.get(nome)
 
-            # Se não achou nada (comando digitado errado ou inexistente), mostra um aviso amarelo
             if comando is None:
                 aviso = badge("AVISO", cor_texto=ansi.PRETO, cor_fundo=ansi.AMARELO_CLARO)
                 print(
@@ -53,19 +84,14 @@ def repl():
                 )
                 continue
 
-            # Roda a função do comando passando os argumentos.
-            # Se a função devolver a palavra "sair" (caso do cmd_sair), quebra o loop e fecha o programa.
             if comando(args) == "sair":
                 print(f"{ansi.CINZA}Encerrando TCTC...{ansi.RESET}")
                 break
 
-        # Se o usuário apertar Ctrl+C no teclado, não deixa o programa crashar feio; só fecha educadamente
         except KeyboardInterrupt:
             print(f"\n\n{ansi.AMARELO}[!]{ansi.RESET} REPL encerrado pelo usuário.")
             break
 
-        # Se der qualquer outro erro inesperado dentro de algum comando, captura aqui,
-        # mostra uma etiqueta vermelha de ERRO e mantém o terminal aberto sem fechar na cara do usuário
         except Exception as erro:
             err_badge = badge("ERRO", cor_texto=ansi.BRANCO_CLARO, cor_fundo=ansi.VERMELHO)
             print(f"{err_badge} {ansi.VERMELHO}[{type(erro).__name__}]{ansi.RESET} -> {erro}")
