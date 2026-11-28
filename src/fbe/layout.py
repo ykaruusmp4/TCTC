@@ -1,8 +1,11 @@
+"""Componentes estruturais de layout: caixas com borda e linhas separadoras."""
+
 from collections.abc import Sequence
 
-from fbe import ansi
-from fbe.texto import largura_terminal, largura_visual, pad
+from . import ansi
+from .texto import largura_terminal, largura_visual, pad
 
+# Caracteres das bordas: (canto_sup_esq, canto_sup_dir, canto_inf_esq, canto_inf_dir, horizontal, vertical)
 BORDAS = {
     "arredondada": ("╭", "╮", "╰", "╯", "─", "│"),
     "simples": ("┌", "┐", "└", "┘", "─", "│"),
@@ -11,6 +14,10 @@ BORDAS = {
 
 
 def separador(titulo: str = "", cor: str = ansi.CINZA, char: str = "─", largura: int | None = None) -> str:
+    """
+    Cria uma linha horizontal divisória. Se passar 'titulo', coloca ele no início da linha.
+    Se 'largura' for None, ocupa a largura inteira do terminal.
+    """
     total = largura or largura_terminal()
     if not titulo:
         return f"{cor}{char * total}{ansi.RESET}"
@@ -26,6 +33,11 @@ def caixa(
     estilo: str = "arredondada",
     cor_borda: str = ansi.CIANO,
 ) -> str:
+    """
+    Desenha uma caixa em volta de um texto (string com \\n ou lista de linhas).
+
+    estilo: 'arredondada', 'simples' ou 'dupla'.
+    """
     linhas = conteudo.splitlines() if isinstance(conteudo, str) else conteudo
     cse, csd, cie, cid, h, v = BORDAS.get(estilo, BORDAS["arredondada"])
 

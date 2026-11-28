@@ -1,4 +1,11 @@
-from . import ansi, dados, layout, texto
+"""
+FBE — Framework Banal de Estilos.
+
+Pacote interno para estilização ANSI, layouts de caixa, tabelas,
+hexdump e componentes interativos no terminal (sem dependências externas).
+"""
+
+from . import ansi, dados, interacao, layout, texto
 from .ansi import (
     AMARELO,
     AMARELO_CLARO,
@@ -31,13 +38,15 @@ from .ansi import (
     estilizar,
     rgb,
 )
-from .dados import badge, kv, tabela
+from .dados import badge, hexdump, kv, tabela
+from .interacao import Spinner, barra_progresso, confirmar, perguntar, senha
 from .layout import caixa, separador
 from .texto import largura_terminal, largura_visual, pad, strip_ansi, truncar
 
 __all__ = [
     "ansi",
     "dados",
+    "interacao",
     "layout",
     "texto",
     "ESC",
@@ -80,4 +89,10 @@ __all__ = [
     "badge",
     "kv",
     "tabela",
+    "hexdump",
+    "Spinner",
+    "barra_progresso",
+    "perguntar",
+    "confirmar",
+    "senha",
 ]
