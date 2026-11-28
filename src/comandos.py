@@ -1,5 +1,6 @@
 # $ YkaruusMP4 - Comandos $ #
 
+import argparse
 import hashlib
 from pathlib import Path
 
@@ -7,6 +8,18 @@ from encriptacao import MAGIC, desencriptar_bytes, encriptar_bytes
 from fbe import Spinner, ansi, badge, caixa, confirmar, hexdump, perguntar, senha, tabela
 from leitura import ler_arquivo
 from versoes import versoes
+
+
+def _parse_args(args: list[str]):
+    # Lê argumentos tanto posicionais ("enc texto.txt") quanto por flags ("enc --arquivo texto.txt --senha 1234")
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("posicional", nargs="?", default=None)
+    parser.add_argument("-a", "--arquivo", default=None)
+    parser.add_argument("-s", "--senha", default=None)
+    parser.add_argument("-n", "--nome", default=None)
+    parser.add_argument("-f", "--forcar", action="store_true")  # Sobrescreve sem pedir confirmação
+    ns, _ = parser.parse_known_args(args)
+    return ns
 
 
 def versao_total():
@@ -34,9 +47,10 @@ def cmd_ajuda(args):
         [f"{ansi.CIANO_CLARO}comp{ansi.RESET}", "Inicia a compactação", status_mod("compressao")],
         [
             f"{ansi.CIANO_CLARO}enc{ansi.RESET}",
-            "Encripta arquivo normal ou desencripta .tctc",
+            "Encripta/desencripta (--arquivo, --senha, --nome)",
             status_mod("encriptacao"),
         ],
+        [f"{ansi.CIANO_CLARO}limpar{ansi.RESET}", "Limpa a tela do terminal", ok],
         [f"{ansi.CIANO_CLARO}sair{ansi.RESET}", "Finaliza o terminal interativo", ok],
     ]
     print(tabela(["Comando", "Descrição", "Status"], linhas))
@@ -59,12 +73,12 @@ def cmd_versao(args):
 
 
 def cmd_ler(args):
-    caminho = args[0] if args else perguntar("Caminho do arquivo")
+    ns = _parse_args(args)
+    caminho = ns.arquivo or ns.posicional or perguntar("Caminho do arquivo")
     if not caminho:
         return
 
     res = ler_arquivo(caminho)
-
     if "erro" in res:
         err = badge("ERRO", cor_texto=ansi.BRANCO_CLARO, cor_fundo=ansi.VERMELHO)
         print(f"{err} {res['erro']}")
@@ -89,7 +103,8 @@ def cmd_comp(args):
 
 
 def cmd_enc(args):
-    caminho_str = args[0] if args else perguntar("Caminho do arquivo")
+    ns = _parse_args(args)
+    caminho_str = ns.arquivo or ns.posicional or perguntar("Caminho do arquivo")
     if not caminho_str:
         return
 
@@ -101,12 +116,11 @@ def cmd_enc(args):
 
     arquivo_origem = Path(res["caminho"])
     dados = res["dados"]
-
     eh_tctc = arquivo_origem.suffix.lower() == ".tctc" or dados.startswith(MAGIC)
 
     if eh_tctc:
         # --- MODO DESENCRIPTAR ---
-        chave = senha("Senha para desencriptar")
+        chave = ns.senha if ns.senha else senha("Senha para desencriptar")
         if not chave:
             return
 
@@ -126,8 +140,7 @@ def cmd_enc(args):
             else arquivo_origem.with_name(arquivo_origem.name + ".dec")
         )
 
-        # Pergunta antes de sobrescrever se o arquivo de destino já existir
-        if destino.exists():
+        if destino.exists() and not ns.forcar:
             if not confirmar(f"O arquivo '{destino.name}' já existe. Deseja sobrescrever?", padrao=False):
                 aviso = badge("AVISO", cor_texto=ansi.PRETO, cor_fundo=ansi.AMARELO_CLARO)
                 print(f"{aviso} Operação cancelada para manter o arquivo existente.")
@@ -152,20 +165,28 @@ def cmd_enc(args):
 
     else:
         # --- MODO ENCRIPTAR ---
-        chave = senha("Crie uma senha para proteger o arquivo")
-        if not chave:
-            return
+        if ns.senha:
+            chave = ns.senha
+        else:
+            chave = senha("Crie uma senha para proteger o arquivo")
+            if not chave:
+                return
+            confirmacao = senha("Confirme a senha")
+            if chave != confirmacao:
+                err = badge("ERRO", cor_texto=ansi.BRANCO_CLARO, cor_fundo=ansi.VERMELHO)
+                print(f"{err} As senhas não coincidem!")
+                return
 
-        confirmacao = senha("Confirme a senha")
-        if chave != confirmacao:
-            err = badge("ERRO", cor_texto=ansi.BRANCO_CLARO, cor_fundo=ansi.VERMELHO)
-            print(f"{err} As senhas não coincidem!")
-            return
-
-        novo_nome = perguntar(
-            "Renomear arquivo? (em branco mantém o original)",
-            padrao=arquivo_origem.stem,
-        )
+        # Se passou --nome, usa ele; se passou --senha direto via flag sem --nome, mantém o original; senão pergunta
+        if ns.nome:
+            novo_nome = ns.nome
+        elif ns.senha:
+            novo_nome = arquivo_origem.stem
+        else:
+            novo_nome = perguntar(
+                "Renomear arquivo? (em branco mantém o original)",
+                padrao=arquivo_origem.stem,
+            )
 
         extensao_original = arquivo_origem.suffix
         if extensao_original and novo_nome.lower().endswith(extensao_original.lower()):
@@ -175,8 +196,7 @@ def cmd_enc(args):
 
         destino = arquivo_origem.with_name(f"{nome_base}.tctc")
 
-        # Pergunta antes de sobrescrever se o arquivo .tctc já existir
-        if destino.exists():
+        if destino.exists() and not ns.forcar:
             if not confirmar(f"O arquivo '{destino.name}' já existe. Deseja sobrescrever?", padrao=False):
                 aviso = badge("AVISO", cor_texto=ansi.PRETO, cor_fundo=ansi.AMARELO_CLARO)
                 print(f"{aviso} Operação cancelada para manter o arquivo existente.")
