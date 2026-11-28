@@ -1,10 +1,14 @@
 # $ YkaruusMP4 - Comandos $ #
 
-# hashlib serve para gerar hashes (tipo aquelas assinaturas únicas SHA-256)
+# hashlib gera assinaturas SHA-256 e Path ajuda a manipular nomes e extensões de arquivos
 import hashlib
+from pathlib import Path
 
-# Puxa os componentes visuais do nosso FBE (cores, etiquetas, caixas, hexdump, perguntas e tabelas)
-from fbe import ansi, badge, caixa, hexdump, perguntar, tabela
+# Puxa nossa engine de encriptação/desencriptação feita em Python puro
+from encriptacao import MAGIC, desencriptar_bytes, encriptar_bytes
+
+# Puxa os componentes visuais do nosso FBE (cores, etiquetas, caixas, hexdump, perguntas, spinner e tabelas)
+from fbe import Spinner, ansi, badge, caixa, hexdump, perguntar, senha, tabela
 
 # Puxa a função ler_arquivo que você (oEdicode) criou lá no leitura.py!
 from leitura import ler_arquivo
@@ -14,7 +18,7 @@ from versoes import versoes
 
 
 def versao_total():
-    # Junta o primeiro número de cada módulo (ex: "1", "0", "0", "1" viram "1.0.0.1")
+    # Junta o primeiro número de cada módulo (ex: "1", "1", "0", "1" viram "1.1.0.1")
     maiores = ".".join(v.split(".")[0] for v in versoes.values())
     # Pega o resto dos números de versão só pra gerar um código visual curto (hash) no final
     resto = ".".join(v.split(".", 1)[1] for v in versoes.values())
@@ -42,7 +46,11 @@ def cmd_ajuda(args):
         [f"{ansi.CIANO_CLARO}versao{ansi.RESET}", "Mostra as versões dos módulos", ok],
         [f"{ansi.CIANO_CLARO}ler{ansi.RESET}", "Lê os bytes de um arquivo", status_mod("leitura")],
         [f"{ansi.CIANO_CLARO}comp{ansi.RESET}", "Inicia a compactação", status_mod("compressao")],
-        [f"{ansi.CIANO_CLARO}enc{ansi.RESET}", "Inicia a encriptação", status_mod("encriptacao")],
+        [
+            f"{ansi.CIANO_CLARO}enc{ansi.RESET}",
+            "Encripta arquivo normal ou desencripta .tctc",
+            status_mod("encriptacao"),
+        ],
         [f"{ansi.CIANO_CLARO}sair{ansi.RESET}", "Finaliza o terminal interativo", ok],
     ]
     # Imprime tudo alinhado usando o gerador de tabela do FBE
@@ -105,14 +113,116 @@ def cmd_comp(args):
 
 
 def cmd_enc(args):
-    # Placeholder enquanto o módulo de encriptação ainda está sendo feito
-    tag = badge("TEP", cor_texto=ansi.PRETO, cor_fundo=ansi.AMARELO_CLARO)
-    print(f"{tag} Trabalho em Progresso! (Módulo de encriptação)")
+    # Comando inteligente 2-em-1:
+    # - Se o arquivo terminar em '.tctc' (ou começar com os bytes 'TCTC'), ele desencripta.
+    # - Se for um arquivo normal, ele encripta e salva um novo com '.tctc' no final (mantendo o antigo).
+    caminho_str = args[0] if args else perguntar("Caminho do arquivo")
+    if not caminho_str:
+        return
+
+    # Lê o arquivo usando o módulo leitura.py do Pedro
+    res = ler_arquivo(caminho_str)
+    if "erro" in res:
+        err = badge("ERRO", cor_texto=ansi.BRANCO_CLARO, cor_fundo=ansi.VERMELHO)
+        print(f"{err} {res['erro']}")
+        return
+
+    arquivo_origem = Path(res["caminho"])
+    dados = res["dados"]
+
+    # Descobre se é para desencriptar checando tanto a extensão quanto os 4 primeiros bytes (MAGIC)
+    eh_tctc = arquivo_origem.suffix.lower() == ".tctc" or dados.startswith(MAGIC)
+
+    if eh_tctc:
+        # --- MODO DESENCRIPTAR ---
+        chave = senha("Senha para desencriptar")
+        if not chave:
+            return
+
+        sp = Spinner("Desencriptando e verificando integridade...")
+        sp.iniciar()
+        resultado = desencriptar_bytes(dados, chave)
+        sp.parar()
+
+        if "erro" in resultado:
+            err = badge("ERRO", cor_texto=ansi.BRANCO_CLARO, cor_fundo=ansi.VERMELHO)
+            print(f"{err} {resultado['erro']}")
+            return
+
+        # Tira o ".tctc" do nome para voltar ao nome original (ex: "bananas.txt.tctc" -> "bananas.txt")
+        destino = (
+            arquivo_origem.with_suffix("")
+            if arquivo_origem.suffix.lower() == ".tctc"
+            else arquivo_origem.with_name(arquivo_origem.name + ".dec")
+        )
+
+        # Se já existir um arquivo com esse nome na pasta, adiciona "_restaurado" para não sobrescrever sem querer
+        if destino.exists():
+            destino = destino.with_stem(f"{destino.stem}_restaurado")
+
+        destino.write_bytes(resultado["dados"])
+
+        ok = badge("DESENCRIPTADO", cor_texto=ansi.PRETO, cor_fundo=ansi.VERDE_CLARO)
+        print(f"{ok} Arquivo restaurado com sucesso!")
+        print(
+            tabela(
+                ["Origem (.tctc)", "Arquivo Restaurado", "Tamanho"],
+                [
+                    [
+                        arquivo_origem.name,
+                        f"{ansi.VERDE_CLARO}{destino.name}{ansi.RESET}",
+                        f"{len(resultado['dados'])} bytes",
+                    ]
+                ],
+            )
+        )
+
+    else:
+        # --- MODO ENCRIPTAR ---
+        chave = senha("Crie uma senha para proteger o arquivo")
+        if not chave:
+            return
+
+        confirmacao = senha("Confirme a senha")
+        if chave != confirmacao:
+            err = badge("ERRO", cor_texto=ansi.BRANCO_CLARO, cor_fundo=ansi.VERMELHO)
+            print(f"{err} As senhas não coincidem!")
+            return
+
+        # Pergunta se o usuário quer disfarçar/renomear o arquivo antes de salvar o .tctc.
+        # Se apertar Enter em branco, mantém o nome original (ex: textosecretofoda.txt -> textosecretofoda.txt.tctc).
+        novo_nome = perguntar(
+            "Renomear arquivo? (em branco mantém o original)",
+            padrao=arquivo_origem.stem,
+        )
+
+        # Garante que a extensão original (ex: .txt) seja mantida mesmo se o usuário digitar só "bananas"
+        extensao_original = arquivo_origem.suffix
+        if extensao_original and novo_nome.lower().endswith(extensao_original.lower()):
+            nome_base = novo_nome
+        else:
+            nome_base = f"{novo_nome}{extensao_original}"
+
+        sp = Spinner("Derivando chave e encriptando bytes...")
+        sp.iniciar()
+        pacote_tctc = encriptar_bytes(dados, chave)
+        sp.parar()
+
+        # Cria o novo arquivo adicionando '.tctc' no final, mantendo o arquivo antigo intacto
+        destino = arquivo_origem.with_name(f"{nome_base}.tctc")
+        destino.write_bytes(pacote_tctc)
+
+        ok = badge("ENCRIPTADO", cor_texto=ansi.PRETO, cor_fundo=ansi.CIANO_CLARO)
+        print(f"{ok} Arquivo protegido criado (original mantido)!")
+        print(
+            tabela(
+                ["Original (Mantido)", "Novo Arquivo (.tctc)", "Tamanho Final"],
+                [[arquivo_origem.name, f"{ansi.CIANO_CLARO}{destino.name}{ansi.RESET}", f"{len(pacote_tctc)} bytes"]],
+            )
+        )
 
 
 # Esse dicionário é o "mapa" que o ui.py usa para ligar o que foi digitado à função certa.
-# IMPORTANTE: repare que aqui passamos o nome da função SEM parênteses (ex: cmd_ler, e não cmd_ler()),
-# porque queremos guardar a função para rodar depois, e não executar ela agora.
 COMANDOS = {
     "sair": cmd_sair,
     "ajuda": cmd_ajuda,

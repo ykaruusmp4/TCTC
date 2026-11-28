@@ -1,3 +1,5 @@
+# $ YkaruusMP4 - Encriptacao $  #
+
 # Módulo de encriptação 100% Python puro (zero dependências externas / sem pip).
 # Usa apenas bibliotecas nativas: hashlib (SHA-256 + PBKDF2), hmac, os e struct.
 
